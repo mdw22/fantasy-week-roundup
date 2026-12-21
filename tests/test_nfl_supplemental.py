@@ -101,3 +101,9 @@ def test_players_who_did_not_return_handles_a_second_injury_in_the_same_game():
         _play("G1", 3.0, "CAR-53-C.Cherelus was injured during the play."),
     ]
     assert nfl_sup._players_who_did_not_return(plays) == {("G1", "CAR", "53"): 3.0}
+
+
+def test_score_and_describe_quarterback_leads_with_passing_yards_and_tds():
+    row = {"passing_yards": 268, "passing_tds": 2, "rushing_tds": 1, "rushing_yards": 22}
+    _, detail = nfl_sup.score_and_describe(row)
+    assert detail == "268 pass yds, 2 pass TD, Rush TD"

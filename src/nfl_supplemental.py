@@ -78,6 +78,9 @@ def week_end_time(season: int, week: int) -> datetime:
 # the *defensive* blocks -- `fg_blocked` is a kicker stat (his own kick got
 # blocked), which would credit the wrong player.
 STAT_SPECS: list[tuple[str, list[str], str, float]] = [
+    # A passer's line leads with his yards and touchdowns ("268 pass yds, 2 pass TD, ...").
+    ("pass_yards", ["passing_yards"], "pass yds", 0.04),
+    ("pass_tds", ["passing_tds"], "pass TD", 4.0),
     ("def_tds", ["def_tds"], "def TD", 6.0),
     ("special_teams_tds", ["special_teams_tds"], "ST TD", 6.0),
     ("blocked_kicks", ["def_fg_blocks", "def_pat_blocks", "def_punt_blocks"], "blocked kick", 4.0),
@@ -88,20 +91,19 @@ STAT_SPECS: list[tuple[str, list[str], str, float]] = [
     ("tackles", ["def_tackles_solo", "def_tackle_assists"], "tkl", 1.0),
     ("rush_tds", ["rushing_tds"], "rush TD", 6.0),
     ("rec_tds", ["receiving_tds"], "rec TD", 6.0),
-    ("pass_tds", ["passing_tds"], "pass TD", 4.0),
     ("receptions", ["receptions"], "rec", 0.5),
     ("rush_yards", ["rushing_yards"], "rush yds", 0.1),
     ("rec_yards", ["receiving_yards"], "rec yds", 0.1),
-    ("pass_yards", ["passing_yards"], "pass yds", 0.04),
 ]
 
 # Stats worth naming in the detail string even though they don't move the
 # score much (or at all) -- mainly the two counting stats that read best as
-# "N tkl" / "N rec" rather than the yardage they're paired with.
+# "N tkl" / "N rec" rather than the yardage they're paired with -- plus passing
+# yards, since a quarterback's line reads wrong without them.
 DETAIL_WORTHY = {
     "def_tds", "special_teams_tds", "blocked_kicks", "interceptions",
     "forced_fumbles", "fumble_recoveries", "sacks", "tackles",
-    "rush_tds", "rec_tds", "pass_tds", "receptions",
+    "rush_tds", "rec_tds", "pass_tds", "receptions", "pass_yards",
 }
 
 
