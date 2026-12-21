@@ -163,6 +163,7 @@ def test_longest_streaks():
     assert win_streak.team_name == "House Stark"
     assert win_streak.value == 3
     assert win_streak.detail == "consecutive wins"
+    assert win_streak.display == "3"  # a whole number, not "3.00"
     assert loss_streak.team_name == "House Lannister"
     assert loss_streak.value == 4
     assert loss_streak.detail == "consecutive losses"
@@ -174,7 +175,7 @@ def test_biggest_upset():
     # House Greyjoy was projected to lose by 25 but won by 1 -> upset.
     # House Lannister was favored by 10 but lost by 30.5 -> also an upset, bigger swing.
     assert upset.team_name == "House Stark"
-    assert upset.detail == "point swing vs. the projection, upset over House Lannister"
+    assert upset.detail == "beat House Lannister, who were expected to win"
 
 
 def test_biggest_underachiever():
@@ -182,7 +183,7 @@ def test_biggest_underachiever():
     underachiever = stats.biggest_underachiever(box_scores)
     assert underachiever.team_name == "House Lannister"
     assert underachiever.value == -20.0
-    assert underachiever.detail == "points below projection"
+    assert underachiever.detail == "points under what ESPN expected"
 
 
 def test_individual_mvp():
@@ -424,9 +425,9 @@ def test_luckiest_win_and_unluckiest_loss():
         _four_team_week(("T1", 80.0, "T2", 70.0), ("T3", 120.0, "T4", 130.0))
     )
     assert lucky.team_name == "T1" and lucky.display == "Would have beaten 1 team" and lucky.value == 1.0
-    assert lucky.detail == "won despite ranking 3rd of 4 in scoring"
+    assert lucky.detail == "won with the 3rd-best score of 4"
     assert unlucky.team_name == "T3" and unlucky.display == "Would have beaten 2 teams"
-    assert unlucky.detail == "lost despite ranking 2nd of 4 in scoring"
+    assert unlucky.detail == "lost with the 2nd-best score of 4"
 
 
 def test_luck_rows_are_omitted_when_the_claim_would_be_false():
@@ -542,3 +543,14 @@ def test_season_team_table_sorts_best_record_first():
     weeks = {1: _season_week(110.0, 90.0, third=(80.0, 120.0))}
     order = [r.team_name for r in stats.season_team_table(weeks, {"QB": 1})]
     assert order[:2] == ["D", "A"]  # both 1-0; D has more points
+
+
+def test_season_team_table_keeps_weekly_scores_and_heat_levels():
+    weeks = {
+        1: _season_week(110.0, 90.0, third=(80.0, 120.0)),
+        2: _season_week(70.0, 100.0, third=(60.0, 150.0)),
+    }
+    rows = {r.team_name: r for r in stats.season_team_table(weeks, {"QB": 1})}
+    assert rows["A"].weekly_scores == [110.0, 70.0]
+    assert rows["D"].weekly_levels[1] == 4  # 150, the league's best week, is the darkest shade
+    assert min(level for r in rows.values() for level in r.weekly_levels) == 0

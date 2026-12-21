@@ -287,15 +287,22 @@ th:last-child { border-top-right-radius: 3pt; }
   overflow-wrap: anywhere;
 }
 
+/* PF / PA run past 1000 by midseason; keep "1009.52" on one line. */
+.standings-table td:nth-child(3),
+.standings-table td:nth-child(4) {
+  white-space: nowrap;
+}
+
 /* Widths sum to 100%; measured against the rendered headers so none clips. */
 .standings-table th:nth-child(1) { width: 23%; }
-.standings-table th:nth-child(2) { width: 9%; }
-.standings-table th:nth-child(3) { width: 8%; }
-.standings-table th:nth-child(4) { width: 8%; }
-.standings-table th:nth-child(5) { width: 9%; }
+.standings-table td.long { font-size: 8pt; white-space: nowrap; }
+.standings-table th:nth-child(2) { width: 8%; }
+.standings-table th:nth-child(3) { width: 10%; }
+.standings-table th:nth-child(4) { width: 10%; }
+.standings-table th:nth-child(5) { width: 8%; }
 .standings-table th:nth-child(6) { width: 11%; }
-.standings-table th:nth-child(7) { width: 13%; }
-.standings-table th:nth-child(8) { width: 19%; }
+.standings-table th:nth-child(7) { width: 12%; }
+.standings-table th:nth-child(8) { width: 18%; }
 
 .sponsor-badge {
   display: block;
@@ -661,6 +668,13 @@ h3.subhead {
 /* Fixed widths so the team column keeps room for a long unbroken team name. */
 .season-table {
   table-layout: fixed;
+  margin-bottom: 0.1in;
+}
+
+/* Tighter rows than the other appendix tables, so the Week by Week heatmap fits on the same page. */
+.season-table td {
+  padding-top: 2.5pt;
+  padding-bottom: 2.5pt;
 }
 
 .season-table th:nth-child(1) { width: 26%; }
@@ -956,4 +970,548 @@ tr.former td, .appendix-note .former {
 /* One player per line in "Hurt in Week N"; his status word never wraps away from his name. */
 .casualty-table .hurt-name {
   white-space: nowrap;
+}
+
+/* --- Regular Season Awards: one table, grouped by gold header rows, fitted to one page (21 awards
+   in four groups, measured against the rendered page) --- */
+.awards-table {
+  table-layout: fixed;
+  margin: 0.05in 0 0 0;
+  font-size: 9pt;
+}
+
+.awards-table th {
+  padding: 3pt 6pt;
+}
+
+.awards-table td {
+  padding: 1.5pt 6pt;
+  line-height: 1.15;
+  vertical-align: top;
+}
+
+.awards-table tr.division-header td {
+  padding: 1.5pt 6pt;
+}
+
+.awards-table .highlight-detail {
+  font-size: 7.5pt;
+}
+
+.awards-table th:nth-child(1) { width: 23%; }
+.awards-table th:nth-child(2) { width: 30%; }
+
+/* Headline plaques: champion, points, MVP. Engraved-plaque feel: gold top band, crown, centred. */
+.plaques {
+  display: flex;
+  gap: 9pt;
+  margin: 0.08in 0 0.1in 0;
+}
+
+.plaque {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  padding: 6pt 6pt 6pt 6pt;
+  background: var(--row-tint);
+  border: 0.75pt solid var(--gold);
+  border-top: 3pt solid var(--gold);
+  border-radius: 3pt;
+}
+
+.plaque-crown {
+  display: block;
+  margin: 0 auto 2pt auto;
+}
+
+.plaque-title {
+  font-size: 7pt;
+  letter-spacing: 0.6pt;
+  text-transform: uppercase;
+  color: var(--gold-deep);
+  font-weight: 700;
+}
+
+.plaque-winner {
+  font-family: "Cinzel", "Helvetica Neue", Arial, sans-serif;
+  font-weight: 700;
+  font-size: 11.5pt;
+  color: var(--accent-dark);
+  line-height: 1.2;
+  margin: 2pt 0 1pt 0;
+  overflow-wrap: anywhere;
+}
+
+.plaque-value {
+  font-size: 12pt;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.plaque .highlight-detail {
+  font-size: 7.5pt;
+  line-height: 1.2;
+}
+
+/* --- The Season in Charts. Chart marks: lucky gold #b8892a / unlucky crimson #b5363d (validated
+   pair: lightness band, CVD separation and 3:1 contrast on white all pass); values and labels stay
+   in the text inks. Thin bars, rounded at the data end, square at the baseline. --- */
+.luck-chart, .range-chart {
+  margin: 0.06in 0 0.1in 0;
+  font-size: 9pt;
+}
+
+.luck-axis {
+  display: flex;
+  font-size: 7pt;
+  letter-spacing: 0.4pt;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding-bottom: 2pt;
+  border-bottom: 0.5pt solid var(--hairline);
+}
+
+.luck-axis-half {
+  width: 25%;
+  flex: none;
+  box-sizing: border-box;
+  padding: 0 4pt;
+}
+
+.luck-axis-half.left {
+  text-align: right;
+}
+
+.luck-row {
+  display: flex;
+  align-items: center;
+  height: 15pt;
+}
+
+.luck-num {
+  width: 10%;
+  flex: none;
+  text-align: center;
+}
+
+.luck-axis .luck-num {
+  font-size: 7pt;
+}
+
+.luck-num.muted {
+  color: var(--muted);
+}
+
+.luck-label {
+  width: 30%;
+  flex: none;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.luck-half {
+  width: 25%;
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+
+.luck-half.left {
+  justify-content: flex-end;
+  border-right: 1pt solid #8f877f; /* the neutral "even" line */
+}
+
+.luck-bar {
+  height: 8pt;
+}
+
+.luck-bar.lucky {
+  background: #b8892a;
+  border-radius: 0 2pt 2pt 0;
+}
+
+.luck-bar.unlucky {
+  background: #b5363d;
+  border-radius: 2pt 0 0 2pt;
+}
+
+.luck-value {
+  font-size: 8pt;
+  font-weight: 600;
+  color: var(--ink);
+  padding: 0 3pt;
+  white-space: nowrap;
+}
+
+.range-row {
+  display: flex;
+  align-items: center;
+  height: 15pt;
+}
+
+.range-label {
+  width: 30%;
+  flex: none;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.range-track {
+  position: relative;
+  flex: 1;
+  height: 100%;
+  margin: 0 18pt;
+}
+
+.range-bar {
+  position: absolute;
+  top: 5.5pt;
+  height: 4pt;
+  background: #b8892a;
+  border-radius: 2pt;
+}
+
+.range-dot {
+  position: absolute;
+  top: 3.5pt;
+  width: 8pt;
+  height: 8pt;
+  margin-left: -4pt;
+  border-radius: 50%;
+  background: var(--accent-dark);
+  border: 1.5pt solid #fff; /* surface ring */
+  box-sizing: border-box;
+}
+
+.range-end {
+  position: absolute;
+  top: 2pt;
+  font-size: 7pt;
+  color: var(--muted);
+  padding: 0 2.5pt;
+}
+
+.range-avg {
+  width: 9%;
+  flex: none;
+  text-align: right;
+  font-weight: 600;
+}
+
+.range-axis-row {
+  height: 13pt;
+  border-top: 0.5pt solid var(--hairline);
+}
+
+.range-tick {
+  position: absolute;
+  top: 2pt;
+  transform: translateX(-50%);
+  font-size: 7pt;
+  color: var(--muted);
+}
+
+.range-avg-head {
+  font-size: 7pt;
+  letter-spacing: 0.4pt;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: normal;
+}
+
+/* --- Player headshots (ESPN images) and the Player of the Week banner --- */
+.headshot {
+  display: inline-block;
+  width: 24pt;
+  height: 24pt;
+  margin-right: 5pt;
+  vertical-align: middle;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--row-tint);
+  border: 1pt solid var(--gold);
+  box-sizing: border-box;
+}
+
+.headshot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+.individual-table td {
+  vertical-align: middle;
+  padding-top: 4pt;
+  padding-bottom: 4pt;
+}
+
+.potw {
+  display: flex;
+  align-items: center;
+  gap: 12pt;
+  margin: 0.1in 0 0.15in 0;
+  padding: 8pt 14pt;
+  background: var(--row-tint);
+  border: 0.75pt solid var(--gold);
+  border-left: 4pt solid var(--gold);
+  border-radius: 3pt;
+}
+
+.potw-photo {
+  width: 78pt;
+  height: 78pt;
+  flex: none;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #fff;
+  border: 2pt solid var(--gold);
+  box-sizing: border-box;
+}
+
+.potw-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+.potw-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.potw-name {
+  font-family: "Cinzel", "Helvetica Neue", Arial, sans-serif;
+  font-weight: 700;
+  font-size: 17pt;
+  color: var(--accent-dark);
+  line-height: 1.2;
+  margin: 2pt 0;
+}
+
+.potw-points {
+  flex: none;
+  font-family: "Cinzel", "Helvetica Neue", Arial, sans-serif;
+  font-weight: 700;
+  font-size: 24pt;
+  color: var(--ink);
+}
+
+.potw-unit {
+  font-size: 10pt;
+  margin-left: 3pt;
+  color: var(--muted);
+}
+
+/* --- Playoff bracket: three rounds left to right, gold connectors joining each pair --- */
+.bracket-heads {
+  display: flex;
+  gap: 16pt;
+  font-size: 7pt;
+  letter-spacing: 0.5pt;
+  text-transform: uppercase;
+  color: var(--gold-deep);
+  font-weight: 700;
+  margin: 0.05in 0 3pt 0;
+}
+
+.bracket-heads div {
+  flex: 1;
+}
+
+.bracket {
+  display: flex;
+  gap: 16pt;
+  height: 2in;
+  font-size: 8.5pt;
+}
+
+.bracket-block {
+  break-inside: avoid;
+}
+
+.bracket-block h3.subhead {
+  margin-top: 0.2in;
+}
+
+.b-round {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.b-pair {
+  flex: 1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 5pt;
+}
+
+/* The bracket line joining a pair's two games, then the stub into the next round. */
+.b-pair::after {
+  content: "";
+  position: absolute;
+  right: -9pt;
+  top: 25%;
+  bottom: 25%;
+  width: 8pt;
+  border: 1pt solid var(--gold);
+  border-left: none;
+}
+
+.b-pair::before {
+  content: "";
+  position: absolute;
+  right: -16pt;
+  top: 50%;
+  width: 7pt;
+  border-top: 1pt solid var(--gold);
+}
+
+.b-pair.semis {
+  justify-content: center;
+}
+
+/* Semifinals: each game runs a short line right; one bracket line joins the two (at a quarter and
+   three quarters of the column, the centers of its two halves) and feeds the championship game. */
+.b-pair.semis::after {
+  display: none;
+}
+
+.b-pair.semis::before {
+  right: -9pt;
+  width: 9pt;
+}
+
+.b-round.semis {
+  position: relative;
+}
+
+.b-round.semis::after {
+  content: "";
+  position: absolute;
+  right: -9pt;
+  top: 25%;
+  bottom: 25%;
+  border-right: 1pt solid var(--gold);
+}
+
+.b-round.semis::before {
+  content: "";
+  position: absolute;
+  right: -16pt;
+  top: 50%;
+  width: 7pt;
+  border-top: 1pt solid var(--gold);
+}
+
+.b-match {
+  background: #fff;
+  border: 0.75pt solid var(--hairline);
+  border-left: 2.5pt solid var(--accent);
+  border-radius: 2pt;
+}
+
+.b-match.tbd {
+  border-left-color: var(--hairline);
+  background: var(--row-tint);
+}
+
+.b-line {
+  display: flex;
+  align-items: baseline;
+  gap: 4pt;
+  padding: 1.5pt 5pt;
+}
+
+.b-line + .b-line {
+  border-top: 0.5pt solid var(--hairline);
+}
+
+.b-line.fav .b-name {
+  font-weight: 600;
+  color: var(--accent-dark);
+}
+
+.b-name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.b-match.tbd .b-name {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.b-proj {
+  flex: none;
+  color: var(--muted);
+  font-size: 7.5pt;
+}
+
+/* The championship game sits dead center, level with the line coming in from the semifinals; the
+   crown hangs below it without moving it. */
+.b-round.final {
+  justify-content: center;
+  position: relative;
+}
+
+.b-champion {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 66%;
+  text-align: center;
+}
+
+/* --- Appendix A heatmap: one gold hue, light to dark by score (sequential). Text stays ink on
+   every step (darkest step #c29a3b is 6.4:1 with --ink). --- */
+.heatmap {
+  table-layout: fixed;
+  font-size: 7.5pt;
+  margin-top: 0.05in;
+}
+
+.heatmap th, .heatmap td {
+  padding: 1.5pt 2pt;
+  text-align: center;
+}
+
+.heatmap {
+  break-inside: avoid;
+}
+
+.heatmap th:first-child, .heatmap td:first-child {
+  width: 27%;
+  text-align: left;
+  padding-left: 6pt;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.heatmap tbody tr:nth-child(even) { background: none; }
+.heatmap td { border: 1pt solid #fff; }
+.heatmap td.heat-0 { background: #fbf6ea; }
+.heatmap td.heat-1 { background: #f3e6c4; }
+.heatmap td.heat-2 { background: #e8d29b; }
+.heatmap td.heat-3 { background: #d8b86a; }
+.heatmap td.heat-4 { background: #c29a3b; font-weight: 600; }
+
+/* Playoff seed beside a team name in the playoff preview. */
+.seed {
+  font-family: "Cinzel", "Helvetica Neue", Arial, sans-serif;
+  font-weight: 700;
+  font-size: 8.5pt;
+  color: var(--gold-deep);
 }

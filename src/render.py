@@ -25,10 +25,29 @@ def asset_exists(relative_path: str) -> bool:
     return bool(relative_path) and (TEMPLATE_DIR / relative_path).is_file()
 
 
+ESPN_IMAGE = "https://a.espncdn.com/combiner/i?img={path}&w={w}&h={h}"
+
+
+def player_image(position: str, pro_team: str, player_id: int | None, big: bool = False) -> str | None:
+    """ESPN's image for a highlight: the player's headshot, or the NFL team logo for a defense.
+    Resized by ESPN's image service so the PDF stays small (~30 KB each). None if there's no ID;
+    if the fetch fails at render time WeasyPrint just leaves the spot empty."""
+    if position == "D/ST":
+        if not pro_team:
+            return None
+        size = 160 if big else 80
+        return ESPN_IMAGE.format(path=f"/i/teamlogos/nfl/500/{pro_team.lower()}.png", w=size, h=size)
+    if not player_id or player_id < 0:
+        return None
+    w, h = (240, 175) if big else (120, 88)
+    return ESPN_IMAGE.format(path=f"/i/headshots/nfl/players/full/{player_id}.png", w=w, h=h)
+
+
 def render_html(report: WeekReport, league_config: dict) -> str:
     env = Environment(loader=FileSystemLoader(TEMPLATE_DIR))
     env.filters["clean_team_name"] = clean_team_name
     env.globals["asset_exists"] = asset_exists
+    env.globals["player_image"] = player_image
     template = env.get_template("report.html.jinja")
     return template.render(report=report, league=league_config)
 

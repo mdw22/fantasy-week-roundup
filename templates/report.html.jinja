@@ -5,6 +5,15 @@
 {{ (league.team_nickname_overrides.get(team_name, team_name) if league.team_nickname_overrides else team_name) | clean_team_name }}
 {%- endmacro %}
 
+{# Standings team cell: the playoff seed in front in the finale, and a smaller font for very long
+   names (e.g. Waelde'sUnderageGroomingAcademy) so they don't break mid-word. #}
+{% macro standings_team_cell(row) -%}
+{% set name = display_name(row.team_name) | trim %}
+<td class="{{ 'long' if name | length > 24 else '' }}">
+  {%- if report.is_season_finale and row.playoff_seed %}<span class="seed">{{ row.playoff_seed }}</span> {% endif -%}
+  {{ name }}</td>
+{%- endmacro %}
+
 {# Rank-movement marker. `change` = positions gained since last week (None = no prior value, so no marker
    at all). The triangle is drawn with CSS borders so it doesn't depend on any font having the glyph. #}
 {% macro move(change) -%}
@@ -15,6 +24,13 @@
   {%- else -%}—{%- endif -%}
 </span>
 {%- endif -%}
+{%- endmacro %}
+
+{% macro crown() -%}
+<svg class="plaque-crown" viewBox="0 0 40 24" width="30" height="18" aria-hidden="true">
+  <path d="M3 21 L1 6 L11 13 L20 2 L29 13 L39 6 L37 21 Z" fill="#c29a3b" stroke="#7d5f16" stroke-width="1.2" stroke-linejoin="round"/>
+  <circle cx="1" cy="6" r="2" fill="#7d5f16"/><circle cx="20" cy="2" r="2" fill="#7d5f16"/><circle cx="39" cy="6" r="2" fill="#7d5f16"/>
+</svg>
 {%- endmacro %}
 
 {% macro record(w, l, t) -%}{{ w }}-{{ l }}{% if t %}-{{ t }}{% endif %}{%- endmacro %}
@@ -40,12 +56,12 @@
 
 {# Casualty Report: season-to-date starters hurt, shown under whichever waiver table the mode
    renders. Capped so it stays on the waiver page (CasualtyReport.visible_rows): up to 6 teams /
-   14 line-heights under Standard's 6-player table, 3 / 8 under Big's 12-player one -- measured
+   14 line-heights under Standard's 6-player table, 5 / 13 under Big's 10-player one -- measured
    against rendered pages. #}
 {% macro casualty_block(cr, max_rows, max_lines) %}
 <div class="casualty-block">
   <h2>Casualty Report</h2>
-  <p class="appendix-note">Which teams have lost the most starters to injury this season, and who was hurt this week.</p>
+  <p class="appendix-note">Who's been hit hardest by injuries this season, and who got hurt this week.</p>
   {% if cr.rows %}
   {% set shown = cr.visible_rows(max_rows, max_lines) %}
   <table class="casualty-table">
@@ -74,10 +90,10 @@
   {% for row in shown %}{% for p in row.this_week %}{% if p.status_word %}{% set _ = marked.append(p) %}{% endif %}{% endfor %}{% endfor %}
   {% set more = cr.rows | length - shown | length %}
   <p class="appendix-note">
-    {%- if marked %}(out) / (IR) = still hurt as of today. {% endif -%}
-    Weeks Affected = weeks this season with at least one starter out hurt.
-    {%- if more > 0 %} {{ more }} more team{{ "s have" if more != 1 else " has" }} had starters miss games.{% endif -%}
-    {%- if cr.unaffected_teams %} {{ cr.unaffected_teams }} other team{{ "s have" if cr.unaffected_teams != 1 else " has" }} lost no starters.{% endif -%}
+    {%- if marked %}(out) or (IR) means he's still hurt. {% endif -%}
+    Weeks Affected is how many weeks a starter was out.
+    {%- if more > 0 %} {{ more }} more team{{ "s have" if more != 1 else " has" }} had injuries.{% endif -%}
+    {%- if cr.unaffected_teams %} {{ cr.unaffected_teams }} team{{ "s have" if cr.unaffected_teams != 1 else " has" }} had none.{% endif -%}
   </p>
   {% else %}
   <p>No starters have missed games to injury this season.</p>
@@ -112,12 +128,15 @@
   <img class="corner bl" src="assets/corner-flourish.svg" alt="">
   <img class="corner br" src="assets/corner-flourish.svg" alt="">
   {% if asset_exists(league.logo_path) %}<img class="logo" src="{{ league.logo_path }}" alt="">{% else %}{{ wax_seal("seal") }}{% endif %}
-  <div class="eyebrow">{{ "Big Edition" if report.big_report else "Weekly Recap" }}</div>
+  <div class="eyebrow">
+    {%- if report.is_season_finale %}Regular Season Finale
+    {%- elif report.big_report %}Big Edition
+    {%- else %}Weekly Recap{% endif -%}
+  </div>
   <div class="league-name">{{ league.league_name }}</div>
   <div class="rule"></div>
   <div class="week-title">
-    {% if report.is_season_finale %}Season Finale — Week {{ report.week }} Report
-    {%- else %}Week {{ report.week }} Report{% endif %}
+    Week {{ report.week }} Report
   </div>
   <div class="report-date">{{ report.report_date.strftime("%B %-d, %Y") }}</div>
 </div>
@@ -156,7 +175,7 @@
 </div>
 
 <div class="section">
-  <h2>Current Standings</h2>
+  <h2>{{ "Final Regular Season Standings" if report.is_season_finale else "Current Standings" }}</h2>
   <table class="standings-table">
     <thead>
       <tr>
@@ -177,7 +196,7 @@
         <tr class="division-header"><td colspan="8">{{ division }}</td></tr>
         {% for row in report.standings if row.division_name == division %}
         <tr>
-          <td>{{ display_name(row.team_name) }}</td>
+          {{ standings_team_cell(row) }}
           <td>{{ row.wins }}-{{ row.losses }}{% if row.ties %}-{{ row.ties }}{% endif %}</td>
           <td>{{ "%.2f"|format(row.points_for) }}</td>
           <td>{{ "%.2f"|format(row.points_against) }}</td>
@@ -191,7 +210,7 @@
       {% else %}
         {% for row in report.standings %}
         <tr>
-          <td>{{ display_name(row.team_name) }}</td>
+          {{ standings_team_cell(row) }}
           <td>{{ row.wins }}-{{ row.losses }}{% if row.ties %}-{{ row.ties }}{% endif %}</td>
           <td>{{ "%.2f"|format(row.points_for) }}</td>
           <td>{{ "%.2f"|format(row.points_against) }}</td>
@@ -255,6 +274,20 @@
 
 <div class="section">
   <h2>Week {{ report.week }} Individual Highlights</h2>
+  {% set mvp = report.individual_highlights.get("Individual MVP") %}
+  {% if mvp %}
+  {# Player of the Week banner: the MVP's headshot beside his line, in the plaque style. #}
+  <div class="potw">
+    {% set big = player_image(mvp.position, mvp.pro_team, mvp.player_id, True) %}
+    {% if big %}<div class="potw-photo"><img src="{{ big }}" alt=""></div>{% endif %}
+    <div class="potw-body">
+      <div class="plaque-title">Player of the Week</div>
+      <div class="potw-name">{{ mvp.player_name }}</div>
+      <div class="highlight-detail">{{ mvp.position }} — {{ mvp.pro_team }} · {% if mvp.team_name %}{{ display_name(mvp.team_name) }}{% else %}Free agent{% endif %}</div>
+    </div>
+    <div class="potw-points">{{ "%.2f"|format(mvp.points) }}<span class="potw-unit">pts</span></div>
+  </div>
+  {% endif %}
   <table class="individual-table">
     <thead>
       <tr><th>Category</th><th>Player</th><th>Team</th><th>Performance</th></tr>
@@ -264,7 +297,10 @@
       {% set is_spotlight = label in ["Rookie Spotlight", "Gamecock of the Week"] %}
       <tr class="{{ 'spotlight-row' if is_spotlight else '' }}">
         <td>{% if is_spotlight %}<span class="spotlight-mark"></span>{% endif %}{{ label }}</td>
-        <td>{{ stat.player_name }} <span class="highlight-detail">({{ stat.position }} — {{ stat.pro_team }})</span></td>
+        <td>
+          {%- set img = player_image(stat.position, stat.pro_team, stat.player_id) -%}
+          <span class="headshot">{% if img %}<img src="{{ img }}" alt="">{% endif %}</span>
+          {{ stat.player_name }} <span class="highlight-detail">({{ stat.position }} — {{ stat.pro_team }})</span></td>
         <td>
           {% if stat.team_name %}{{ display_name(stat.team_name) }}{% else %}<span class="unrostered-tag">Free agent</span>{% endif %}
         </td>
@@ -276,14 +312,13 @@
 </div>
 
 {# Standard Weekly shows the short Waiver Report below instead; the graded card is Big-only. #}
-{% if report.big_report and report.waiver_report_card %}
+{# The finale drops the waiver pages: nobody is setting a waiver claim off them now. #}
+{% if report.big_report and report.waiver_report_card and not report.is_season_finale %}
 {% set card = report.waiver_report_card %}
 <div class="section">
   <h2>Week {{ report.week }} Waiver Report Card</h2>
-  <p class="appendix-note">Pickups made {% if report.week > 1 %}after Week {{ report.week - 1 }} ended {% endif %}through the
-    end of Week {{ report.week }}, graded on what each player scored in Week {{ report.week }}: A 20+, B 12+, C 6+, D under 6,
-    F zero or less. Current status is where the player is now; "Dropped" means he's back on waivers or free agency.
-    Moves made after Monday night count toward next week's card.</p>
+  <p class="appendix-note">This week's pickups, graded on what they scored: A 20+, B 12+, C 6+, D under 6, F zero.
+    "Dropped" means he's already been cut.</p>
   {% if card.adds %}
   <table class="waiver-table">
     <thead>
@@ -314,12 +349,12 @@
 </div>
 {% endif %}
 
-{% if not report.big_report and (report.top_pickups or report.casualty_report) %}
+{% if not report.big_report and not report.is_season_finale and (report.top_pickups or report.casualty_report) %}
 <div class="section">
   {% if report.top_pickups %}
   <h2>Week {{ report.week + 1 }} Waiver Report</h2>
-  <p class="appendix-note">The best available free agent at each position by ESPN's Week {{ report.week + 1 }}
-    projection, as of {{ report.report_date.strftime("%A, %B %-d") }}. Waivers clear Wednesday morning.</p>
+  <p class="appendix-note">The best free agent at each position for Week {{ report.week + 1 }}, per ESPN. Waivers
+    clear Wednesday.</p>
   {{ pickups_table(report.top_pickups) }}
   {% endif %}
   {% if report.casualty_report %}{{ casualty_block(report.casualty_report, 6, 14) }}{% endif %}
@@ -354,22 +389,23 @@
 {% if report.preview %}
 {% set pv = report.preview %}
 <div class="section">
-  <div class="part-label">II. Week {{ pv.week }} Preview</div>
-  <h2>Week {{ pv.week }} Projected Scores</h2>
-  <p class="appendix-note">ESPN projections for lineups as they stand {{ report.report_date.strftime("%A") }}; managers
-    can still change them.</p>
+  <div class="part-label">II. Week {{ pv.week }} {{ "Playoff " if pv.playoffs }}Preview</div>
+  <h2>Week {{ pv.week }} {{ "Playoff Projections" if pv.playoffs else "Projected Scores" }}</h2>
+  <p class="appendix-note">ESPN's projections as of {{ report.report_date.strftime("%A") }}. Lineups can still change.</p>
   {% for m in pv.matchups %}
   <div class="matchup projected">
-    <div class="team">{{ display_name(m.home.team.team_name) }}</div>
+    <div class="team">{% if pv.playoffs %}<span class="seed">{{ m.home.team.seed }}</span> {% endif %}{{ display_name(m.home.team.team_name) }}</div>
     <div class="score home">{{ "%.2f"|format(m.home.projected) }} <span class="proj-label">Proj</span></div>
     <div class="vs">vs</div>
     <div class="score away">{{ "%.2f"|format(m.away.projected) }} <span class="proj-label">Proj</span></div>
-    <div class="team">{{ display_name(m.away.team.team_name) }}</div>
+    <div class="team">{{ display_name(m.away.team.team_name) }}{% if pv.playoffs %} <span class="seed">{{ m.away.team.seed }}</span>{% endif %}</div>
   </div>
+  {% else %}
+  <p>No playoff games found for Week {{ pv.week }}.</p>
   {% endfor %}
 
   {% if pv.picks or pv.bold_prediction %}
-  <h3 class="subhead">Week {{ pv.week }} Highlights</h3>
+  <h3 class="subhead">Week {{ pv.week }} {{ "Playoff " if pv.playoffs }}Highlights</h3>
   <table class="picks-table">
     <thead>
       <tr><th>Category</th><th>Matchup</th><th>Why</th></tr>
@@ -380,7 +416,8 @@
         <td>{{ pick.label }}</td>
         <td>
           {% if pick.team_name %}{{ display_name(pick.team_name) }}
-            <div class="highlight-detail">vs. {{ display_name((pick.matchup.favorite.team.team_name)) }}</div>
+            {% set m = pick.matchup %}
+            <div class="highlight-detail">vs. {{ display_name(m.away.team.team_name if m.home.team.team_name == pick.team_name else m.home.team.team_name) }}</div>
           {% else %}{{ display_name(pick.matchup.home.team.team_name) }}
             <div class="highlight-detail">vs. {{ display_name(pick.matchup.away.team.team_name) }}</div>{% endif %}
         </td>
@@ -396,9 +433,59 @@
     </tbody>
   </table>
   {% endif %}
+
+  {% if pv.bracket %}
+  {# The road to the title: this week's four games, then the empty semifinal and final slots. #}
+  {% set g = pv.bracket %}
+  <div class="bracket-block">
+  <h3 class="subhead">The Road to the Throne</h3>
+  <div class="bracket-heads">
+    <div>Quarterfinals · Week {{ pv.week }}</div><div>Semifinals · Week {{ pv.week + 1 }}</div><div>Championship · Week {{ pv.week + 2 }}</div>
+  </div>
+  <div class="bracket">
+    <div class="b-round">
+      {% for pair in [g[0:2], g[2:4]] %}
+      <div class="b-pair">
+        {% for m in pair %}
+        <div class="b-match">
+          {% for side in [m.home, m.away] %}
+          <div class="b-line {{ 'fav' if side is sameas m.favorite else '' }}">
+            <span class="seed">{{ side.team.seed }}</span>
+            <span class="b-name">{{ display_name(side.team.team_name) }}</span>
+            <span class="b-proj">{{ "%.1f"|format(side.projected) }}</span>
+          </div>
+          {% endfor %}
+        </div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+    <div class="b-round semis">
+      {% for pair in [g[0:2], g[2:4]] %}
+      <div class="b-pair semis">
+        <div class="b-match tbd">
+          {% for m in pair %}
+          <div class="b-line"><span class="b-name">Winner {{ m.home.team.seed }}/{{ m.away.team.seed }}</span></div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="b-round final">
+      <div class="b-match tbd">
+        <div class="b-line"><span class="b-name">Top half winner</span></div>
+        <div class="b-line"><span class="b-name">Bottom half winner</span></div>
+      </div>
+      <div class="b-champion">{{ crown() }}<div class="plaque-title">Champion</div></div>
+    </div>
+  </div>
+  </div>
+  {% endif %}
 </div>
 
-{% if report.big_report %}
+{# The finale keeps only the projections and picks above: no per-game cards. #}
+{% if report.is_season_finale %}
+{% elif report.big_report %}
 <div class="section">
   <h2>Week {{ pv.week }} Matchup Analysis</h2>
   {% for m in pv.matchups %}
@@ -475,34 +562,127 @@
 {% endif %}
 {% endif %}
 
-{% if report.big_report and (report.pickups or report.casualty_report) %}
+{% if report.big_report and not report.is_season_finale and (report.pickups or report.casualty_report) %}
 <div class="section">
   {% if report.pickups %}
   <h2>Suggested Pickups for Week {{ report.week + 1 }}</h2>
-  <p class="appendix-note">Best available free agents by ESPN's Week {{ report.week + 1 }} projection, as of
-    {{ report.report_date.strftime("%A, %B %-d") }}. Waivers clear Wednesday morning.</p>
+  <p class="appendix-note">The best free agents for Week {{ report.week + 1 }}, per ESPN. Waivers clear Wednesday.</p>
   {{ pickups_table(report.pickups) }}
   {% endif %}
-  {% if report.casualty_report %}{{ casualty_block(report.casualty_report, 3, 8) }}{% endif %}
+  {% if report.casualty_report %}{{ casualty_block(report.casualty_report, 5, 13) }}{% endif %}
 </div>
 {% endif %}
 
-{% if report.is_season_finale and report.season_extras %}
-<div class="section">
-  <h2>Season Highlights</h2>
-  {# Season-finale-only blocks: PF trendlines, top players, All-Fantasy Team, Team MVPs,
-     best single-week performances, season stats appendix. Populated once report_data.py
-     grows a season-finale code path (build order item 5 in the design spec). #}
+{# Regular Season Awards: the last regular-season week only, in both modes. Two pages: the awards
+   (three headline plaques, then one table grouped by gold header rows like the standings) and
+   The Season in Charts (Luck Ledger, Floor & Ceiling). #}
+
+
+{% if report.season_awards %}
+{% set sa = report.season_awards %}
+<div class="section awards-page">
+  {% if report.preview %}<div class="part-label">III. The Regular Season in Review</div>{% endif %}
+  <h2>{{ report.season_year }} Regular Season Awards</h2>
+  <p class="appendix-note">The best and worst of Weeks 1–{{ report.week }}.</p>
+
+  {% if sa.featured %}
+  <div class="plaques">
+    {% for a in sa.featured %}
+    <div class="plaque">
+      {{ crown() }}
+      <div class="plaque-title">{{ a.title }}</div>
+      <div class="plaque-winner">{% if a.player_name %}{{ a.player_name }}{% else %}{{ display_name(a.team_name) }}{% endif %}</div>
+      <div class="plaque-value">{{ a.value }}</div>
+      <div class="highlight-detail">
+        {%- if a.player_name %}{{ a.player_tag }} · {% if a.team_name %}{{ display_name(a.team_name) }}{% else %}Free agent{% endif %}
+        {%- else %}{{ a.detail }}{% endif -%}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <table class="awards-table">
+    <thead>
+      <tr><th>Award</th><th>Winner</th><th>Result</th></tr>
+    </thead>
+    <tbody>
+      {% for group in sa.groups %}
+      <tr class="division-header"><td colspan="3">{{ group.title }}</td></tr>
+      {% for a in group.awards %}
+      <tr>
+        <td>{{ a.title }}</td>
+        <td>
+          {% if a.player_name %}{{ a.player_name }} <span class="highlight-detail">({{ a.player_tag }})</span>
+          <div class="highlight-detail">{% if a.team_name %}{{ display_name(a.team_name) }}{% else %}Free agent{% endif %}</div>
+          {% else %}{{ display_name(a.team_name) }}{% endif %}
+        </td>
+        <td>{{ a.value }}{% if a.detail %}<div class="highlight-detail">{{ a.detail }}</div>{% endif %}</td>
+      </tr>
+      {% endfor %}
+      {% endfor %}
+    </tbody>
+  </table>
 </div>
+
+{% if sa.charts %}
+{% set ch = sa.charts %}
+<div class="section awards-charts">
+  <h2>The Season in Charts</h2>
+
+  <h3 class="subhead">The Luck Ledger</h3>
+  <p class="appendix-note">Did each team's record match their scoring? Gold teams won more games than they should have.
+    Red teams won fewer.</p>
+  <div class="luck-chart">
+    <div class="luck-axis"><span class="luck-label"></span><span class="luck-num">Record</span><span class="luck-num">Should Be</span><span class="luck-axis-half left">← Unlucky</span><span class="luck-axis-half right">Lucky →</span></div>
+    {% for r in ch.luck %}
+    <div class="luck-row">
+      <div class="luck-label">{{ display_name(r.team_name) }}</div>
+      <div class="luck-num">{{ r.record }}</div>
+      <div class="luck-num muted">{{ r.deserved }}</div>
+      <div class="luck-half left">
+        {% if r.luck < 0 %}<span class="luck-value">{{ "%+.1f"|format(r.luck) | replace("-", "−") }}</span><div class="luck-bar unlucky" style="width: {{ '%.1f'|format(r.pct * 0.8) }}%"></div>{% endif %}
+      </div>
+      <div class="luck-half right">
+        {% if r.luck >= 0 %}<div class="luck-bar lucky" style="width: {{ '%.1f'|format(r.pct * 0.8) }}%"></div><span class="luck-value">{{ "%+.1f"|format(r.luck) }}</span>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <h3 class="subhead">Floor &amp; Ceiling</h3>
+  <p class="appendix-note">Each team's worst and best week. The dot is their average.</p>
+  <div class="range-chart">
+    {% for r in ch.ranges %}
+    <div class="range-row">
+      <div class="range-label">{{ display_name(r.team_name) }}</div>
+      <div class="range-track">
+        <div class="range-bar" style="left: {{ '%.1f'|format(r.low_pct) }}%; width: {{ '%.1f'|format(r.high_pct - r.low_pct) }}%"></div>
+        <span class="range-end low" style="right: {{ '%.1f'|format(100 - r.low_pct) }}%">{{ "%.0f"|format(r.low) }}</span>
+        <span class="range-end high" style="left: {{ '%.1f'|format(r.high_pct) }}%">{{ "%.0f"|format(r.high) }}</span>
+        <div class="range-dot" style="left: {{ '%.1f'|format(r.average_pct) }}%"></div>
+      </div>
+      <div class="range-avg">{{ "%.1f"|format(r.average) }}</div>
+    </div>
+    {% endfor %}
+    <div class="range-row range-axis-row">
+      <div class="range-label"></div>
+      <div class="range-track axis">
+        {% for points, pct in ch.range_ticks %}<span class="range-tick" style="left: {{ '%.1f'|format(pct) }}%">{{ "%.0f"|format(points) }}</span>{% endfor %}
+      </div>
+      <div class="range-avg range-avg-head">Avg</div>
+    </div>
+  </div>
+</div>
+{% endif %}
 {% endif %}
 
 {# Appendices: Big Report mode only (report.big_report). The data is built every week either way. #}
 {% if report.big_report and report.season_table %}
 <div class="section appendix">
   <h2>Appendix A: {{ report.season_year }} Season Stats</h2>
-  <p class="appendix-note">Through Week {{ report.week }}. All-play is the record each team would have if it played every
-    other team every week. Bench pts lost is how many more points the best possible lineup would have scored, and
-    Wk {{ report.week }} max is what that best possible lineup would have scored in Week {{ report.week }}.</p>
+  <p class="appendix-note">Through Week {{ report.week }}. All-Play: the record if a team played everyone every week.
+    Bench Pts Lost: points left on the bench. Wk {{ report.week }} Max: the best score a team could have had this week.</p>
   <table class="season-table">
     <thead>
       <tr>
@@ -528,6 +708,25 @@
       {% endfor %}
     </tbody>
   </table>
+
+  {% set n_weeks = report.season_table | map(attribute="weekly_scores") | map("length") | max %}
+  {% if n_weeks %}
+  <h3 class="subhead">Week by Week</h3>
+  <p class="appendix-note">Every team's score each week. Darker gold means a bigger week.</p>
+  <table class="heatmap">
+    <thead>
+      <tr><th>Team</th>{% for w in range(1, n_weeks + 1) %}<th>{{ w }}</th>{% endfor %}</tr>
+    </thead>
+    <tbody>
+      {% for row in report.season_table %}
+      <tr>
+        <td>{{ display_name(row.team_name) }}</td>
+        {% for score in row.weekly_scores %}<td class="heat-{{ row.weekly_levels[loop.index0] }}">{{ "%.0f"|format(score) }}</td>{% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
 </div>
 {% endif %}
 
@@ -535,9 +734,8 @@
 {% set life = report.lifetime %}
 <div class="section appendix">
   <h2>Appendix B: Lifetime Stats</h2>
-  <p class="appendix-note">{{ life.first_season }}–{{ life.last_season }}, regular season only. Managers are tracked
-    across team renames{% if life.managers | rejectattr("active") | list %}; <span class="former">former managers</span>
-    are shown in italics{% endif %}.</p>
+  <p class="appendix-note">Regular season only, {{ life.first_season }}–{{ life.last_season }}.
+    {%- if life.managers | rejectattr("active") | list %} <span class="former">Former managers</span> are in italics.{% endif %}</p>
 
   <h3 class="subhead">All-Time Records</h3>
   <table class="alltime-table">
@@ -597,8 +795,8 @@
 
   {% if life.rivalries %}
   <h3 class="subhead">Rivalry Summary</h3>
-  <p class="appendix-note">Minimum two meetings. Best Record Against is the opponent this manager has the best
-    winning record against; Nemesis is the opponent with the best winning record against this manager.</p>
+  <p class="appendix-note">Best Record Against: the team you beat most. Nemesis: the team that beats you most.
+    At least two games played.</p>
   <table class="rivalry-table">
     <thead>
       <tr><th>Manager</th><th>Best Record Against</th><th>Nemesis</th></tr>

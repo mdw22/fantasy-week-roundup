@@ -173,7 +173,8 @@ week's preview), `src/report_data.py`
 Cover, then scoreboard (with a "Week N at a Glance" score bar chart), standings, team highlights,
 individual highlights, and the Waiver Report Card (Part I, the week just played); Part II, next
 week's preview (projected scores, highlight picks, a Matchup Analysis card per game, Suggested
-Pickups); two appendices (Big Report weeks only, see above); and the Commissioner's Letter last.
+Pickups); in the last regular-season week, Part III, the Regular Season Awards; two appendices (Big
+Report weeks only, see above); and the Commissioner's Letter last.
 
 - **Rank movement** — Power Rank and Mike's Rankings show how many places a team moved since last
   week. ESPN's power rankings are recomputed from each team's scoring history through a given week
@@ -223,10 +224,45 @@ Pickups); two appendices (Big Report weeks only, see above); and the Commissione
   Doubtful and might return), the projected favorite, and the all-time regular-season
   series. Playoff odds stay on the Standings page. Like the pickups, the preview is only built
   for the latest completed week.
+- **Regular Season Awards** (the last regular-season week only, both modes; one page after the
+  preview) — season-long awards in four groups, built by `src/awards.py`. *The Standings*: Regular
+  Season Champion (best record), Points Champion, Regular Season MVP (most starting points),
+  Highest Single-Week Score, Most Consistent and Boom or Bust (smallest and largest spread of weekly
+  scores). *Luck & Fate*: Luckiest and Unluckiest Team (actual wins minus "expected" wins, which is
+  the all-play win rate times games played), Toughest Schedule (most points against), Lowest
+  Single-Week Score. *The Draft*: Best and Worst Draft (season points from each team's 16 picks,
+  wherever those players ended up), Steal of the Draft and Biggest Bust (where a player was drafted
+  among his position against where he finished among it, as a ratio: RB33 to RB3 is a steal, RB5
+  to RB55 a bust; a steal must finish as a starter at his position, a bust must be a round 1–3
+  pick, and kickers and defenses don't count), Beat the Experts and
+  Fell Short of the Hype (ESPN's post-draft projected finish against the final seed). *The Front
+  Office*: Waiver Wire King (most starting points from players the team didn't draft), Best Pickup
+  (the single such player), Best Lineup Setter (share of the best possible lineup's points actually
+  started), Most Points Left on Bench, Most Active Manager (pickups plus trades). An award with no
+  clear winner, such as no team being luckier than expected, is left out. The letter also gets the
+  awards, to nod to a few of them.
+
+  The three headline awards (champion, points, MVP) are shown as plaques above the table, and a
+  second page, **The Season in Charts**, has the **Luck Ledger** (every team's wins above or below
+  all-play expectation, lucky to the right in gold, unlucky to the left in crimson) and **Floor &
+  Ceiling** (each team's lowest and highest weekly score with its average marked).
+
+  The rest of the finale report is trimmed for the playoffs: the cover reads **Regular Season
+  Finale** instead of Big Edition, the standings are titled **Final
+  Regular Season Standings**; the waiver pages (Report Card, Suggested Pickups, Casualty Report)
+  and the per-game matchup cards are left out; and the preview becomes a **Playoff Preview** that
+  shows only games between two playoff seeds (seed numbers beside the names), with the highlight
+  picks chosen from those games, and **The Road to the Throne**, a bracket of the four first-round
+  games and the empty semifinal and championship slots (8-team brackets only).
+- **Player headshots** — Individual Highlights opens with a **Player of the Week** banner (the
+  MVP's headshot, name and points) and shows a small headshot beside every player (a defense gets
+  its NFL team logo). The images come from ESPN's image service at render time, resized to about
+  30 KB each, so building the PDF needs internet access; if a fetch fails, that spot is left empty.
 - **Appendix A: Season Stats** — per team through the report week: record, all-play record, PF,
   PA, average, high and low week, points left on the bench (best possible lineup minus actual,
   filling single-position slots first, then the flex), the latest week's max (what the best
-  possible lineup would have scored that week), and weeks beating their own projection.
+  possible lineup would have scored that week), and weeks beating their own projection. Below it,
+  **Week by Week** is a heatmap of every team's score each week, darker gold for bigger weeks.
 - **Appendix B: Lifetime Stats** — all-time records (seasons, W-L-T, win %, PF, average, titles,
   playoff appearances), champions, a record book, and a rivalry summary (for each manager, Best Record
   Against, the opponent they have the best record against, and Nemesis, the opponent with the best record
@@ -251,18 +287,13 @@ a player no fantasy team rosters (the report shows a "Free agent" tag).
   positions (verified 192/192 on rostered players). Rookies with no ESPN ID in nflverse (mostly
   undrafted/practice-squad players) are skipped, since we can't tell whether a team rosters them.
 - **Gamecock of the Week** — South Carolina alumni (any school in a player's semicolon-delimited
-  `college` list, so transfers count) with their weekly defensive/offensive stat lines.
+  `college` list, so transfers count) with their weekly defensive/offensive stat lines; a passer's
+  line leads with his passing yards and touchdowns.
 
 Every other individual award (MVP, Top QB/RB/WR/TE/D-ST/K, Bench MVP) deliberately stays
 best-rostered-*starter* (Bench MVP: rostered bench), computed from ESPN box scores. If an nflreadpy
 lookup fails or its schema changes, that award is skipped with a printed warning rather than
 failing the report.
-
-## Known gaps (Phase 2)
-
-- **Season-finale bonus sections** (PF trendlines, All-Fantasy Team, season appendix, etc.) have
-  a template hook (`report.is_season_finale`) but no data yet — `report_data.py` doesn't populate
-  `WeekReport.season_extras`.
 
 ## Automation
 

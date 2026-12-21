@@ -117,6 +117,15 @@ class Preview:
     matchups: list[MatchupPreview]
     picks: list[PreviewPick]
     bold_prediction: str | None = None  # from the letter call; filled in by main.py
+    # A playoff week: only games between two playoff seeds are kept (see playoff_matchups), and the
+    # report drops the per-game analysis cards.
+    playoffs: bool = False
+
+    @property
+    def bracket(self) -> list[MatchupPreview] | None:
+        """First-round games in bracket order, for the bracket graphic; None outside the playoffs
+        or when the games don't form an 8-team bracket."""
+        return bracket_order(self.matchups) if self.playoffs else None
 
 
 def starter_flag(player) -> str | None:
@@ -163,6 +172,32 @@ def matchup_previews(
     return previews
 
 
+def playoff_matchups(matchups: list[MatchupPreview], playoff_spots: int) -> list[MatchupPreview]:
+    """Only the games between two playoff seeds -- the bracket, not the consolation games."""
+    return [m for m in matchups if m.home.team.seed <= playoff_spots and m.away.team.seed <= playoff_spots]
+
+
+# Where each top seed's first-round game sits in an 8-team bracket, top to bottom: 1 meets the 4/5
+# winner in the semifinal, 2 meets the 3/6 winner.
+BRACKET_SLOT = {1: 0, 4: 1, 3: 2, 2: 3}
+
+
+def bracket_order(matchups: list[MatchupPreview]) -> list[MatchupPreview] | None:
+    """The four first-round games of an 8-team bracket in bracket order (1v8, 4v5, 3v6, 2v7), each
+    with the better seed first; None unless there are exactly four games with seeds 1-4 on top."""
+    if len(matchups) != 4:
+        return None
+    keyed = {}
+    for m in matchups:
+        top = min(m.home.team.seed, m.away.team.seed)
+        if top not in BRACKET_SLOT or BRACKET_SLOT[top] in keyed:
+            return None
+        if m.home.team.seed != top:
+            m = MatchupPreview(m.away, m.home, (m.head_to_head[1], m.head_to_head[0], m.head_to_head[2]) if m.head_to_head else None)
+        keyed[BRACKET_SLOT[top]] = m
+    return [keyed[i] for i in range(4)]
+
+
 def _games_back(team: TeamContext, line_team: TeamContext) -> float:
     return ((line_team.wins - team.wins) + (team.losses - line_team.losses)) / 2
 
@@ -181,10 +216,14 @@ def pick_highlights(
     matchups: list[MatchupPreview],
     playoff_spots: int,
     include_playoff_pick: bool = True,
+    playoffs: bool = False,
 ) -> list[PreviewPick]:
     """Game of the Week, Blowout Watch, Upset Alert and Biggest Playoff Implications, each on a
     different matchup where possible. Chosen in order of how specific the rule is (playoff line
-    first, blowout last), then returned in display order."""
+    first, blowout last), then returned in display order.
+
+    In a playoff week Upset Alert is about seeds, not averages, and is picked first: the lower
+    seed projected to beat the higher seed by the most, else the lower seed projected closest."""
     if not matchups:
         return []
     used: list[MatchupPreview] = []
@@ -199,6 +238,23 @@ def pick_highlights(
         return best
 
     picks: dict[str, PreviewPick] = {}
+
+    if playoffs:
+        def lower_seed(m):
+            return max(m.home, m.away, key=lambda side: side.team.seed)
+
+        seed_upsets = [m for m in matchups if lower_seed(m) is m.favorite]
+        if seed_upsets:
+            m = choose(seed_upsets, lambda m: -m.gap)
+            low, high = lower_seed(m), (m.away if lower_seed(m) is m.home else m.home)
+            reason = (f"The {low.team.seed} seed is projected to beat the {high.team.seed} seed "
+                      f"by {m.gap:.2f} points.")
+        else:
+            m = choose(matchups, lambda m: m.gap)
+            low, high = lower_seed(m), (m.away if lower_seed(m) is m.home else m.home)
+            reason = (f"The {low.team.seed} seed is projected closest to the {high.team.seed} seed: "
+                      f"{m.gap:.2f} points behind.")
+        picks["Upset Alert"] = PreviewPick("Upset Alert", m, reason, low.team.team_name)
 
     if include_playoff_pick:
         teams = [side.team for m in matchups for side in (m.home, m.away)]
@@ -224,12 +280,14 @@ def pick_highlights(
             f"projected {m.gap:.2f} points apart.",
         )
 
-    out_averaging = [
+    out_averaging = [] if playoffs else [
         m for m in matchups
         if m.underdog.team.average > m.favorite.team.average and all(m is not u for u in used)
     ]
     m = choose(out_averaging, lambda m: -(m.underdog.team.average - m.favorite.team.average)) if out_averaging else None
-    if m:
+    if playoffs:
+        pass  # Upset Alert was picked above, by seed
+    elif m:
         diff = m.underdog.team.average - m.favorite.team.average
         picks["Upset Alert"] = PreviewPick(
             "Upset Alert", m,
@@ -245,8 +303,12 @@ def pick_highlights(
 
     m = choose(matchups, lambda m: -m.gap)
     if m:
+        # Picks prefer different games, so the widest gap may already be another pick's game.
+        widest = m.gap >= max(x.gap for x in matchups)
         picks["Blowout Watch"] = PreviewPick(
-            "Blowout Watch", m, f"Widest projected margin of the week: {m.gap:.2f} points."
+            "Blowout Watch", m,
+            f"Widest projected margin of the week: {m.gap:.2f} points." if widest
+            else f"Widest projected margin of the other games: {m.gap:.2f} points.",
         )
 
     order = ["Game of the Week", "Blowout Watch", "Upset Alert", "Biggest Playoff Implications"]

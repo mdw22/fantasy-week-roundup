@@ -129,7 +129,7 @@ def test_waiver_report_card_renders_grades_and_bench_tag():
         drops=2,
     )
     html = _body(render.render_html(rep, LEAGUE))
-    assert "Week 2 Waiver Report Card" in html and "after Week 1 ended" in html
+    assert "Week 2 Waiver Report Card" in html and "graded on what they scored" in html
     assert 'class="grade grade-a"' in html and 'class="grade grade-d"' in html
     assert html.count(">Bench<") == 1 and "24.30" in html
     assert "Current Status" in html and "On Roster" in html and ">Dropped<" in html and "On Gamma" in html
@@ -269,8 +269,8 @@ def test_casualty_report_renders_checkable_numbers_and_plain_names():
         assert '<div class="hurt-name">Barkley</div>' in block
         assert '<div class="hurt-name">Williams (out)</div>' in block
         assert ">None<" in block  # "Quiet" had nobody hurt this week
-        assert "(out) / (IR) = still hurt as of today." in block
-        assert "Weeks Affected = weeks this season with at least one starter out hurt." in block
+        assert "(out) or (IR) means he's still hurt." in block
+        assert "Weeks Affected is how many weeks a starter was out." in block
         assert "capital" not in block.lower()
         assert html.index("Best QB") < html.index("Casualty Report")
 
@@ -284,3 +284,124 @@ def test_long_team_names_get_a_smaller_chart_label():
     html = render.render_html(_report([_row("A", None)], score_bars=bars), LEAGUE)
     assert 'class="chart-label won long">Waelde' in html
     assert 'class="chart-label  ">Short Name' in html
+
+
+def test_regular_season_awards_page_renders_team_and_player_awards():
+    from src import awards
+
+    rep = _report([_row("A", None)])
+    html = _body(render.render_html(rep, LEAGUE))
+    assert "Regular Season Awards" not in html  # nothing outside the finale
+
+    rep.season_awards = awards.SeasonAwards(
+        featured=[awards.Award("Regular Season Champion", "Gamma", "10-4", "Best record")],
+        groups=[
+            awards.AwardGroup("Luck & Fate", [awards.Award("Luckiest Team", "Alpha", "+2.5 wins", "Went 9-5")]),
+            awards.AwardGroup("The Draft", [awards.Award(
+                "Steal of the Draft", "Beta", "200.00 pts", "10th-round pick (#131 overall)",
+                player_name="Late Guy", player_tag="WR — SF",
+            )]),
+        ],
+        charts=awards.season_charts([
+            stats.SeasonTeamRow("Alpha", 9, 5, 0, 60, 122, 1500.0, 1400.0, 107.1, 150.0, 70.0, 0.0, 0.0, 7, 14),
+            stats.SeasonTeamRow("Beta", 5, 9, 0, 110, 72, 1700.0, 1600.0, 121.4, 170.0, 90.0, 0.0, 0.0, 7, 14),
+        ]),
+    )
+    html = _body(render.render_html(rep, LEAGUE))
+    assert "2026 Regular Season Awards" in html and "Luck & Fate" in html
+    assert "Luckiest Team" in html and "+2.5 wins" in html and "Went 9-5" in html
+    assert "Late Guy" in html and "(WR — SF)" in html and "Beta" in html and "10th-round pick" in html
+    assert html.count("class=\"division-header\"") == 2  # one gold header row per group
+    assert 'class="plaque"' in html and "Gamma" in html and "10-4" in html
+    assert "The Season in Charts" in html and "The Luck Ledger" in html and "Floor &amp; Ceiling" in html
+    assert 'class="luck-bar lucky"' in html and 'class="luck-bar unlucky"' in html
+    assert html.count('class="range-dot"') == 2
+
+
+def test_season_finale_retitles_standings_and_drops_waiver_and_matchup_pages():
+    from src import preview, waivers
+
+    rep = _report([_row("A", None)])
+    rep.big_report = True
+    rep.waiver_report_card = waivers.WaiverReportCard(
+        [waivers.GradedAdd("Alpha", "Graded Guy", "WR", "SF", 24.3, True, "A", "rostered", "Alpha")], 0,
+    )
+    rep.pickups = [waivers.Pickup(1, "Best QB", "QB", "SF", 18.0, 3.0, 20.0)]
+
+    def ctx(name, seed):
+        return preview.TeamContext(name, name[:3].upper(), "Mgr", None, 9, 5, 0, "1W", seed, 110.0, "")
+
+    def side(name, seed, proj):
+        return preview.PreviewSide(ctx(name, seed), proj, [], [])
+
+    m = preview.MatchupPreview(side("Top Seed", 1, 120.0), side("Eighth Seed", 8, 100.0))
+    rep.preview = preview.Preview(3, [m], [], playoffs=True)
+    html = _body(render.render_html(rep, LEAGUE))
+    assert "Current Standings" in html and "Matchup Analysis" in html and "Waiver Report Card" in html
+
+    rep.is_season_finale = True
+    html = _body(render.render_html(rep, LEAGUE))
+    assert "Final Regular Season Standings" in html and "Current Standings" not in html
+    assert "Waiver Report Card" not in html and "Suggested Pickups" not in html
+    assert "Matchup Analysis" not in html
+    assert "Week 3 Playoff Projections" in html and '<span class="seed">8</span>' in html
+
+
+def test_individual_highlights_show_player_of_the_week_and_headshots():
+    rep = _report([_row("A", None)])
+    rep.individual_highlights = {
+        "Individual MVP": stats.PlayerStat("Star Guy", "Alpha", "MIN", "WR", 40.9, player_id=123),
+        "Top D/ST": stats.PlayerStat("Bucs D/ST", "Beta", "TB", "D/ST", 11.0, player_id=-1),
+        "Gamecock of the Week": stats.PlayerStat("No Id", None, "NO", "QB", 9.0, detail="114 pass yds"),
+    }
+    html = _body(render.render_html(rep, LEAGUE))
+    assert 'class="potw"' in html and "Player of the Week" in html and "40.90" in html
+    assert "/i/headshots/nfl/players/full/123.png" in html
+    assert "/i/teamlogos/nfl/500/tb.png" in html  # a defense shows its team logo
+    assert html.count('class="headshot"') == 3 and html.count("<img") >= 3
+
+
+def test_playoff_preview_draws_the_bracket():
+    from src import preview
+
+    def side(name, seed, proj):
+        ctx = preview.TeamContext(name, name[:3].upper(), "Mgr", None, 9, 5, 0, "1W", seed, 110.0, "")
+        return preview.PreviewSide(ctx, proj, [], [])
+
+    games = [preview.MatchupPreview(side(f"Seed {a}", a, 100.0 + a), side(f"Seed {b}", b, 90.0))
+             for a, b in ((1, 8), (2, 7), (3, 6), (4, 5))]
+    rep = _report([_row("A", None)])
+    rep.preview = preview.Preview(15, games, [], playoffs=True)
+    html = _body(render.render_html(rep, LEAGUE))
+    assert "The Road to the Throne" in html and "Quarterfinals · Week 15" in html and "Championship · Week 17" in html
+    assert html.count('class="b-match"') == 4 and "Winner 1/8" in html and "Winner 2/7" in html
+
+    rep.preview = preview.Preview(15, games, [], playoffs=False)
+    assert "The Road to the Throne" not in _body(render.render_html(rep, LEAGUE))
+
+
+def test_finale_standings_show_playoff_seeds_and_shrink_very_long_names():
+    seeded, out = _row("Seeded Team", None), _row("Waelde'sUnderageGroomingAcademy", None)
+    seeded.playoff_seed = 3
+    rep = _report([seeded, out])
+    html = _body(render.render_html(rep, LEAGUE))
+    assert '<span class="seed">3</span>' not in html  # seeds only in the finale
+    assert '<td class="long">Waelde' in html
+    rep.is_season_finale = True
+    html = _body(render.render_html(rep, LEAGUE))
+    assert '<td class=""><span class="seed">3</span> Seeded Team</td>' in html
+    assert html.count('<span class="seed">') == 1  # the unseeded team gets no badge
+
+
+def test_upset_alert_names_the_other_team_even_when_the_pick_team_is_favored():
+    from src import preview
+
+    def side(name, seed, proj):
+        ctx = preview.TeamContext(name, name[:3].upper(), "Mgr", None, 9, 5, 0, "1W", seed, 110.0, "")
+        return preview.PreviewSide(ctx, proj, [], [])
+
+    m = preview.MatchupPreview(side("Third Seed", 3, 101.5), side("Sixth Seed", 6, 135.5))
+    rep = _report([_row("A", None)])
+    rep.preview = preview.Preview(15, [m], [preview.PreviewPick("Upset Alert", m, "why", "Sixth Seed")], playoffs=True)
+    html = _body(render.render_html(rep, LEAGUE))
+    assert "vs. Third Seed" in html and "vs. Sixth Seed" not in html

@@ -99,3 +99,45 @@ def test_closeness_bands_by_projected_gap():
     assert [gap(0.4), gap(2.99), gap(3.0), gap(9.99), gap(10.0), gap(40)] == [
         "toss-up", "toss-up", "edge", "edge", "clear", "clear",
     ]
+
+
+def test_playoff_matchups_keep_only_games_between_two_playoff_seeds():
+    bracket = _matchup(_ctx("One", 10, 4, 1, 120.0), _ctx("Eight", 7, 7, 8, 100.0), 120.0, 100.0)
+    consolation = _matchup(_ctx("Nine", 6, 8, 9, 99.0), _ctx("Ten", 6, 8, 10, 98.0), 100.0, 99.0)
+    assert preview.playoff_matchups([bracket, consolation], 8) == [bracket]
+
+
+def test_bracket_order_puts_games_in_bracket_position_better_seed_first():
+    def game(a, b):
+        return _matchup(_ctx(f"S{a}", 9, 5, a, 110.0), _ctx(f"S{b}", 8, 6, b, 105.0), 100.0, 90.0)
+
+    games = [game(7, 2), game(1, 8), game(3, 6), game(5, 4)]
+    order = preview.bracket_order(games)
+    assert [(m.home.team.seed, m.away.team.seed) for m in order] == [(1, 8), (4, 5), (3, 6), (2, 7)]
+    assert preview.bracket_order(games[:3]) is None
+
+
+def test_playoff_upset_alert_is_the_lower_seed_projected_to_win_and_comes_first():
+    games = [
+        _matchup(_ctx("One", 10, 4, 1, 120), _ctx("Eight", 7, 7, 8, 113), 130.0, 100.0),
+        _matchup(_ctx("Four", 9, 5, 4, 120), _ctx("Five", 9, 5, 5, 109), 123.7, 122.7),
+        _matchup(_ctx("Three", 9, 5, 3, 125), _ctx("Six", 8, 6, 6, 128), 101.5, 135.5),
+        _matchup(_ctx("Two", 9, 5, 2, 122), _ctx("Seven", 7, 7, 7, 116), 134.5, 108.6),
+    ]
+    picks = {p.label: p for p in preview.pick_highlights(games, 8, include_playoff_pick=False, playoffs=True)}
+    upset = picks["Upset Alert"]
+    assert upset.matchup is games[2] and upset.team_name == "Six"
+    assert upset.reason == "The 6 seed is projected to beat the 3 seed by 34.00 points."
+    # the other picks move to other games instead of sharing the upset game
+    assert picks["Blowout Watch"].matchup is games[0]
+    assert picks["Game of the Week"].matchup is games[1]
+
+
+def test_playoff_upset_alert_without_a_favored_lower_seed_picks_the_closest_game():
+    games = [
+        _matchup(_ctx("One", 10, 4, 1, 120), _ctx("Eight", 7, 7, 8, 113), 130.0, 100.0),
+        _matchup(_ctx("Two", 9, 5, 2, 122), _ctx("Seven", 7, 7, 7, 116), 120.0, 115.0),
+    ]
+    picks = {p.label: p for p in preview.pick_highlights(games, 8, include_playoff_pick=False, playoffs=True)}
+    assert picks["Upset Alert"].matchup is games[1]
+    assert picks["Upset Alert"].reason == "The 7 seed is projected closest to the 2 seed: 5.00 points behind."

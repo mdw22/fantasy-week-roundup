@@ -7,7 +7,7 @@ lists that mimic the real shapes (see tests/test_stats.py).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 BENCH_SLOTS = {"BE", "IR"}
 
@@ -45,6 +45,8 @@ class PlayerStat:
     # ESPN's pregame projection for this week, when available -- None for Rookie Spotlight/
     # Gamecock of the Week candidates, which come from nflreadpy and have no ESPN projection.
     projected_points: float | None = None
+    # ESPN player ID, for the headshot in the report; None when unknown.
+    player_id: int | None = None
 
 
 @dataclass
@@ -199,8 +201,8 @@ def longest_streaks(teams: list, week: int) -> tuple[TeamStat | None, TeamStat |
     longest_win = max(win_streaks, default=None, key=lambda x: x[0])
     longest_loss = max(loss_streaks, default=None, key=lambda x: x[0])
     return (
-        TeamStat(longest_win[1], longest_win[0], detail="consecutive wins") if longest_win else None,
-        TeamStat(longest_loss[1], longest_loss[0], detail="consecutive losses") if longest_loss else None,
+        TeamStat(longest_win[1], longest_win[0], detail="consecutive wins", display=str(longest_win[0])) if longest_win else None,
+        TeamStat(longest_loss[1], longest_loss[0], detail="consecutive losses", display=str(longest_loss[0])) if longest_loss else None,
     )
 
 
@@ -220,7 +222,7 @@ def biggest_upset(box_scores: list) -> TeamStat | None:
         winner = bs.home_team if home_won else bs.away_team
         loser = bs.away_team if home_won else bs.home_team
         candidate = TeamStat(
-            winner.team_name, swing, detail=f"point swing vs. the projection, upset over {loser.team_name}"
+            winner.team_name, swing, detail=f"beat {loser.team_name}, who were expected to win"
         )
         if best is None or swing > best.value:
             best = candidate
@@ -236,7 +238,7 @@ def biggest_underachiever(box_scores: list) -> TeamStat | None:
         ):
             diff = score - projected
             if worst is None or diff < worst.value:
-                worst = TeamStat(team.team_name, diff, detail="points below projection")
+                worst = TeamStat(team.team_name, diff, detail="points under what ESPN expected")
     return worst
 
 
@@ -260,7 +262,7 @@ def individual_mvp(box_scores: list) -> PlayerStat | None:
     team_name, player = max(starters, key=lambda tp: tp[1].points)
     return PlayerStat(
         player.name, team_name, player.proTeam, player.position, player.points,
-        projected_points=player.projected_points,
+        projected_points=player.projected_points, player_id=player.playerId,
     )
 
 
@@ -274,7 +276,7 @@ def top_scorer_by_position(box_scores: list) -> dict[str, PlayerStat]:
         if current is None or player.points > current.points:
             best_by_position[player.position] = PlayerStat(
                 player.name, team_name, player.proTeam, player.position, player.points,
-                projected_points=player.projected_points,
+                projected_points=player.projected_points, player_id=player.playerId,
             )
     return best_by_position
 
@@ -290,7 +292,7 @@ def bench_mvp(box_scores: list) -> PlayerStat | None:
     team_name, player = max(bench, key=lambda tp: tp[1].points)
     return PlayerStat(
         player.name, team_name, player.proTeam, player.position, player.points,
-        projected_points=player.projected_points,
+        projected_points=player.projected_points, player_id=player.playerId,
     )
 
 
@@ -361,6 +363,7 @@ def rookie_spotlight(box_scores: list, candidates: list) -> PlayerStat | None:
         best.pro_team,
         best.position,
         best.points,
+        player_id=best.espn_id,
     )
 
 
@@ -378,7 +381,8 @@ def gamecock_of_the_week(box_scores: list, candidates: list) -> PlayerStat | Non
     rostered_by = _rostered_team_by_espn_id(box_scores)
     team_name = rostered_by.get(best.espn_id)
     return PlayerStat(
-        best.name, team_name, best.pro_team, best.position, best.score, detail=best.detail
+        best.name, team_name, best.pro_team, best.position, best.score, detail=best.detail,
+        player_id=best.espn_id,
     )
 
 
@@ -452,7 +456,7 @@ def luckiest_win_unluckiest_loss(box_scores: list) -> tuple[TeamStat | None, Tea
         team_word = "team" if wins == 1 else "teams"
         return TeamStat(
             name, float(wins),
-            detail=f"{verb} despite ranking {_ordinal(scoring_rank(name))} of {n} in scoring",
+            detail=f"{verb} with the {_ordinal(scoring_rank(name))}-best score of {n}",
             display=f"Would have beaten {wins} {team_word}",
         )
 
@@ -482,6 +486,10 @@ class SeasonTeamRow:
     last_week_max_points: float
     beat_projection: int  # weeks the team outscored its own pregame projection
     weeks: int
+    # Week-by-week scores (Week 1 first) and each one's shade in the Appendix A heatmap: 0-4, by
+    # where the score falls among every team's weekly scores (fifths of the league's spread).
+    weekly_scores: list[float] = field(default_factory=list)
+    weekly_levels: list[int] = field(default_factory=list)
 
 
 def optimal_lineup_points(players: list, slot_counts: dict[str, int]) -> float:
@@ -552,8 +560,13 @@ def season_team_table(box_scores_by_week: dict[int, list], slot_counts: dict[str
             average=e["pf"] / len(e["scores"]), high=max(e["scores"]), low=min(e["scores"]),
             bench_points_lost=e["lost"], last_week_max_points=e["last_max"],
             beat_projection=e["beat"], weeks=len(e["scores"]),
+            weekly_scores=list(e["scores"]),
         )
         for name, e in per_team.items()
     ]
+    every_score = sorted(s for r in rows for s in r.weekly_scores)
+    cutoffs = [every_score[len(every_score) * k // 5] for k in range(1, 5)] if every_score else []
+    for r in rows:
+        r.weekly_levels = [sum(1 for c in cutoffs if s >= c) for s in r.weekly_scores]
     rows.sort(key=lambda r: (-r.wins, r.losses, -r.points_for))
     return rows

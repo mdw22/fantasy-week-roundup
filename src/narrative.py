@@ -68,6 +68,9 @@ Write one flowing narrative, roughly 500-800 words, that:
   stay vague and don't invent detail (body part, diagnosis, timeline) — treat it the way you'd
   actually feel about a rival's starter going down: closer to "hope they're alright" / "here's
   hoping [team] gets good news" than a medical report
+- If the structured data includes `regular_season_awards`, this was the final week of the regular
+  season and the playoffs begin next week: mark the occasion, and feel free to bestow two or three
+  of the awards in-theme. The report prints every award on its own page, so don't list them all
 - Builds on established lore/callbacks where natural, rather than starting cold
 - Ends with a short closing line in the persona's voice (e.g. "Until next week," or an in-theme
   equivalent) — do NOT sign the name or title at the end. The document this letter is rendered
@@ -152,6 +155,7 @@ def _next_week_to_dict(pv) -> dict:
             "team": s.team.team_name,
             "record": s.team.record,
             "streak": s.team.streak,
+            "seed": s.team.seed,
             "season_average": round(s.team.average, 2),
             "projected": round(s.projected, 2),
             "top_projected_players": [
@@ -172,6 +176,7 @@ def _next_week_to_dict(pv) -> dict:
 
     return {
         "week": pv.week,
+        **({"playoffs": True} if pv.playoffs else {}),
         "matchups": [
             {"home": side(m.home), "away": side(m.away), "all_time_series": series(m)} for m in pv.matchups
         ],
@@ -236,6 +241,17 @@ def build_week_summary(report: WeekReport) -> dict:
             else None
         ),
     }
+    if report.season_awards:
+        summary["regular_season_awards"] = [
+            {
+                "award": a.title,
+                "team": a.team_name,
+                **({"player": a.player_name} if a.player_name else {}),
+                "value": a.value,
+                "detail": a.detail,
+            }
+            for a in report.season_awards.all_awards()
+        ]
     if report.preview:
         summary["next_week"] = _next_week_to_dict(report.preview)
     return summary
