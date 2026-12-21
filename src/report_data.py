@@ -9,6 +9,7 @@ from pathlib import Path
 import yaml
 
 from . import awards, casualties, espn_client, history, nfl_supplemental, preview, stats, waivers
+from .progress import progress
 
 
 @dataclass
@@ -411,7 +412,10 @@ def build_week_report(
     ensure_power_rankings_override(league, week, power_rankings_override_path)
     # One fetch per week 1..N (~0.6s each): this week, last week (improvement/drop-off), and the
     # full run of weeks for season-to-date leaders.
-    box_scores_by_week = espn_client.get_box_scores_through(league, week)
+    progress.begin("box_scores")
+    box_scores_by_week = espn_client.get_box_scores_through(
+        league, week, on_week=lambda done, total: progress.update(done, total, f"week {done}/{total}")
+    )
     box_scores = box_scores_by_week[week]
     current_scores = stats.team_scores(box_scores)
 
@@ -503,25 +507,33 @@ def build_week_report(
     mvp = stats.individual_mvp(box_scores)
     top_by_position = stats.top_scorer_by_position(box_scores)
     bench = stats.bench_mvp(box_scores)
+    progress.begin("nfl_data")
     rookie = stats.rookie_spotlight(box_scores, _safe_rookie_candidates(league.year, week))
     gamecock = stats.gamecock_of_the_week(box_scores, _safe_gamecock_candidates(league.year, week))
     injuries = stats.notable_injuries(box_scores, _safe_game_injuries(league.year, week))
 
     individual_highlights = ordered_individual_highlights(mvp, top_by_position, bench, rookie, gamecock)
+    progress.begin("history")
     seasons, lifetime = _safe_history(league, week, history_dir, refresh_history)
     season_table = stats.season_team_table(box_scores_by_week, league.settings.position_slot_counts)
     season_leaders = _build_season_leaders(standings_rows, box_scores_by_week, week)
     # The finale drops the waiver card, pickups and Casualty Report, so skip their network calls.
     finale = espn_client.is_last_regular_season_week(league, week)
     if finale:
+        progress.skip("extras", "not in the finale")
         waiver_card, pickups, casualty = None, [], None
     else:
+        progress.begin("extras")
+        progress.update(0, 20, "waiver card")
         waiver_card = _safe_waiver_report_card(league, week, box_scores)
+        progress.update(18, 20, "free agents")  # the waiver card is ~90% of this step
         pickups = _safe_pickups(league, week)
+        progress.update(19, 20, "injury data")
         casualty = _safe_casualty_report(
             league, week, box_scores_by_week, [row.team_name for row in standings_rows]
         )
 
+    progress.begin("preview")
     next_week = _safe_preview(league, week, _team_contexts(espn_teams, standings_rows, box_scores), seasons)
     season_awards = _safe_season_awards(
         league, week, box_scores_by_week, season_table, espn_teams, season_leaders,

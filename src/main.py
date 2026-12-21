@@ -9,6 +9,7 @@ import yaml
 from dotenv import load_dotenv
 
 from . import espn_client, narrative, render, report_data
+from .progress import Step, progress
 from .report_data import WeekReport
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -16,6 +17,23 @@ CONFIG_DIR = BASE_DIR / "config"
 REPORTS_DIR = BASE_DIR / "reports"
 DRAFTS_DIR = BASE_DIR / "drafts"
 HISTORY_DIR = BASE_DIR / "data" / "history"
+
+# Progress-bar stages, in run order. Weights are roughly each stage's seconds in a typical run
+# (measured on the Weeks 13 and 14 runs), so the bar moves at an even pace.
+DATA_STEPS = [
+    Step("connect", "Connecting to ESPN", 5),
+    Step("box_scores", "Loading box scores", 18),
+    Step("nfl_data", "Downloading NFL stats", 3),
+    Step("history", "Loading league history", 1),
+    Step("extras", "Waivers & injuries", 40),  # ~80s on a regular week; skipped in the finale
+    Step("preview", "Preview & awards", 3),
+]
+
+
+def run_steps(letter_file: str | Path | None, render_pdf: bool = True) -> list[Step]:
+    letter = Step("letter", "Reading your letter" if letter_file else "Writing the letter with Claude",
+                  0.5 if letter_file else 30)
+    return DATA_STEPS + [letter] + ([Step("render", "Rendering the PDF", 5)] if render_pdf else [])
 
 
 def is_big_report(league_config: dict, week: int, override: bool | None = None) -> bool:
@@ -36,6 +54,7 @@ def load_league_config() -> dict:
 
 def _connect_and_build_report(week: int | None, refresh_history: bool = False) -> tuple[WeekReport, dict]:
     load_dotenv(BASE_DIR / ".env")
+    progress.begin("connect")
     league = espn_client.connect()
     league_config = load_league_config()
     report = report_data.build_week_report(
@@ -60,6 +79,7 @@ def generate_letter_draft(week: int | None = None, refresh_history: bool = False
     highlights. --letter-file parses them back out, so leaving any in place (or editing it) works;
     deleting a section just means nothing gets recorded (or shown) there for the week."""
     report, league_config = _connect_and_build_report(week, refresh_history)
+    progress.begin("letter")
     letter, lore_note, nicknames_text, bold_prediction = narrative.generate_commissioners_letter(
         report,
         theme=league_config["narrative_theme"],
@@ -91,6 +111,7 @@ def generate_report(
     report, league_config = _connect_and_build_report(week, refresh_history)
     report.big_report = is_big_report(league_config, report.week, big_report)
 
+    progress.begin("letter")
     if letter_file:
         report.commissioners_letter, lore_note, nicknames_text, bold_prediction = narrative.split_response(
             Path(letter_file).read_text()
@@ -113,6 +134,7 @@ def generate_report(
     narrative.append_nicknames(CONFIG_DIR / "nicknames.yaml", new_nicknames, report.week)
 
     output_path = REPORTS_DIR / f"week_{report.week}_{report.season_year}.pdf"
+    progress.begin("render")
     render.render_pdf(report, league_config, output_path)
     return output_path
 
@@ -162,8 +184,17 @@ def main():
     )
     args = parser.parse_args()
 
+    progress.start(run_steps(args.letter_file, render_pdf=not args.draft_only))
+    try:
+        _run(args)
+    finally:
+        progress.stop()
+
+
+def _run(args) -> None:
     if args.draft_only:
         draft_path, resolved_week = generate_letter_draft(week=args.week, refresh_history=args.refresh_history)
+        progress.stop()
         print(f"Letter draft written to {draft_path}")
         mode_flag = {True: " --big", False: " --standard"}.get(args.big_report, "")
         print(
@@ -177,6 +208,7 @@ def main():
         refresh_history=args.refresh_history,
         big_report=args.big_report,
     )
+    progress.stop()
     print(f"Report written to {output_path}")
 
 

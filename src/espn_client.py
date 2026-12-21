@@ -31,9 +31,15 @@ def get_box_scores(league: League, week: int) -> list:
     return league.box_scores(week=week)
 
 
-def get_box_scores_through(league: League, week: int) -> dict[int, list]:
-    """Box scores for every week 1..week, keyed by week — used for week-over-week deltas."""
-    return {w: league.box_scores(week=w) for w in range(1, week + 1)}
+def get_box_scores_through(league: League, week: int, on_week=None) -> dict[int, list]:
+    """Box scores for every week 1..week, keyed by week — used for week-over-week deltas.
+    `on_week(done, total)` is called after each week arrives (the progress bar)."""
+    scores = {}
+    for w in range(1, week + 1):
+        scores[w] = league.box_scores(week=w)
+        if on_week:
+            on_week(w, week)
+    return scores
 
 
 def get_standings(league: League) -> list:

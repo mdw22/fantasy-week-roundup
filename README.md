@@ -82,6 +82,12 @@ On macOS, `./run.sh` is a drop-in replacement for `python -m src.main` (same arg
 bundle described below — so you don't have to export either by hand. It's a local dev convenience,
 not used by CI.
 
+While it runs, each finished stage prints a line (`[2/8] Loading box scores… done (16.8s)`) and a
+live bar below shows overall progress, the current stage and a running clock. If the clock keeps
+ticking but the bar doesn't move, that stage is still waiting on a download — on a regular week the
+waiver card alone takes over a minute. When the output isn't a terminal (piped, CI), only the
+stage lines are printed.
+
 Output lands in `reports/week_<N>_<year>.pdf` and is committed back to the repo (see §7/§9 of
 the design spec for why: the tool is stateless and re-fetches ESPN data each run, except for the
 lore file).
