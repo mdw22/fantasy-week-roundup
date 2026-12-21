@@ -311,23 +311,6 @@
   {% else %}
   <p>No pickups this week — every house stood pat.</p>
   {% endif %}
-  {% if card.regrets %}
-  <h3 class="subhead">Drops That Bit Back</h3>
-  <table>
-    <thead>
-      <tr><th>Dropped By</th><th>Player</th><th>Wk {{ report.week }} Pts</th></tr>
-    </thead>
-    <tbody>
-      {% for r in card.regrets %}
-      <tr>
-        <td>{{ display_name(r.team_name) }}</td>
-        <td>{{ r.player_name }} <span class="highlight-detail">({{ r.position }} — {{ r.pro_team }})</span></td>
-        <td>{{ "%.2f"|format(r.points) }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% endif %}
 </div>
 {% endif %}
 

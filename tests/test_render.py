@@ -115,7 +115,7 @@ def test_appendix_b_renders_lifetime_sections():
     assert "<th>Best Record Against</th>" in html and "Owns" not in html
 
 
-def test_waiver_report_card_renders_grades_bench_tag_and_regrets():
+def test_waiver_report_card_renders_grades_and_bench_tag():
     from src import waivers
 
     rep = _report([_row("A", None)])
@@ -126,7 +126,6 @@ def test_waiver_report_card_renders_grades_bench_tag_and_regrets():
             waivers.GradedAdd("Beta", "Bench Guy", "RB", "DAL", 3.0, False, "D", "dropped", None),
             waivers.GradedAdd("Beta", "Flipped", "TE", "KC", 1.0, None, "D", "elsewhere", "Gamma"),
         ],
-        regrets=[waivers.RegretDrop("Beta", "Oops", "TE", "KC", 19.5)],
         drops=2,
     )
     html = _body(render.render_html(rep, LEAGUE))
@@ -134,11 +133,10 @@ def test_waiver_report_card_renders_grades_bench_tag_and_regrets():
     assert 'class="grade grade-a"' in html and 'class="grade grade-d"' in html
     assert html.count(">Bench<") == 1 and "24.30" in html
     assert "Current Status" in html and "On Roster" in html and ">Dropped<" in html and "On Gamma" in html
-    assert "Drops That Bit Back" in html and "19.50" in html
 
-    rep.waiver_report_card = waivers.WaiverReportCard([], [], 0)
+    rep.waiver_report_card = waivers.WaiverReportCard([], 0)
     html = _body(render.render_html(rep, LEAGUE))
-    assert "No pickups this week" in html and "Drops That Bit Back" not in html
+    assert "No pickups this week" in html
 
 
 def test_suggested_pickups_render():
@@ -214,7 +212,7 @@ def test_standard_mode_hides_appendices_but_keeps_everything_else():
     from src import waivers
 
     rep.waiver_report_card = waivers.WaiverReportCard(
-        [waivers.GradedAdd("Alpha", "Graded Guy", "WR", "SF", 24.3, True, "A", "rostered", "Alpha")], [], 0,
+        [waivers.GradedAdd("Alpha", "Graded Guy", "WR", "SF", 24.3, True, "A", "rostered", "Alpha")], 0,
     )
     rep.pickups = [
         waivers.Pickup(1, "Best QB", "QB", "SF", 18.0, 3.0, 20.0), waivers.Pickup(2, "Second QB", "QB", "SF", 16.0, 3.0, 9.0),

@@ -22,14 +22,14 @@ from .stats import BENCH_SLOTS
 # Grades for an added player's points in the window's week: first threshold met wins; anything
 # above zero that misses them all is a D, and zero or less is an F.
 GRADE_THRESHOLDS = [(20.0, "A"), (12.0, "B"), (6.0, "C")]
-# A dropped player who scores at least this much for someone else (or nobody) the same week.
-DROP_REGRET_POINTS = 15.0
 
 ADD_ACTIONS = {"WAIVER ADDED", "FA ADDED", "TRADE_RECEIVED"}
 DROP_ACTION = "DROPPED"
 
 PICKUP_POSITIONS = ["QB", "RB", "WR", "TE", "D/ST", "K"]
-PICKUPS_PER_POSITION = 2
+# How many suggestions per position in the Big Report's table; one D/ST and one K is plenty, which
+# leaves room on the page for the Casualty Report.
+PICKUPS_PER_POSITION = {"QB": 2, "RB": 2, "WR": 2, "TE": 2, "D/ST": 1, "K": 1}
 # Statuses that make a free agent useless for next week regardless of projection.
 UNAVAILABLE_STATUSES = {"OUT", "INJURY_RESERVE", "SUSPENSION"}
 
@@ -50,18 +50,8 @@ class GradedAdd:
 
 
 @dataclass
-class RegretDrop:
-    team_name: str
-    player_name: str
-    position: str
-    pro_team: str
-    points: float
-
-
-@dataclass
 class WaiverReportCard:
     adds: list[GradedAdd]
-    regrets: list[RegretDrop]
     drops: int  # total drops in the window, for context
 
 
@@ -115,7 +105,7 @@ def waiver_report_card(
 ) -> WaiverReportCard:
     """Grade every add (waiver, free agent, trade) in the window by the player's points that week,
     noting whether the new team started him and where he is now (`current_rosters`: playerId ->
-    fantasy team rostering him today); flag drops who scored DROP_REGRET_POINTS+ anyway. Points
+    fantasy team rostering him today). Points
     come from the week's box scores when the player is on any lineup, else `point_lookup` (players
     nobody rosters at week's end)."""
     lineups = _lineups(box_scores)
@@ -124,7 +114,7 @@ def waiver_report_card(
         on_lineup = lineups.get(player.playerId)
         return on_lineup[1].points if on_lineup else point_lookup(player.playerId)
 
-    adds, regrets, drops = [], [], 0
+    adds, drops = [], 0
     for act in activity:
         if not in_window(act, start, end):
             continue
@@ -143,12 +133,8 @@ def waiver_report_card(
                 ))
             elif action == DROP_ACTION:
                 drops += 1
-                pts = points_for(player)
-                if pts is not None and pts >= DROP_REGRET_POINTS:
-                    regrets.append(RegretDrop(team.team_name, player.name, player.position, player.proTeam, pts))
     adds.sort(key=lambda a: -(a.points if a.points is not None else float("-inf")))
-    regrets.sort(key=lambda r: -r.points)
-    return WaiverReportCard(adds, regrets, drops)
+    return WaiverReportCard(adds, drops)
 
 
 def best_per_position(pickups: list[Pickup]) -> list[Pickup]:
@@ -164,9 +150,9 @@ def best_per_position(pickups: list[Pickup]) -> list[Pickup]:
 
 def suggested_pickups(
     free_agents_by_position: dict[str, list],
-    per_position: int = PICKUPS_PER_POSITION,
+    per_position: dict[str, int] = PICKUPS_PER_POSITION,
 ) -> list[Pickup]:
-    """Top `per_position` free agents at each position by next week's projection, skipping anyone
+    """Top `per_position[position]` free agents at each position by next week's projection, skipping anyone
     OUT / on IR / suspended or projected for nothing."""
     def available(p) -> bool:
         # espn_api gives D/ST an empty list rather than a status string.
@@ -177,7 +163,7 @@ def suggested_pickups(
     for position in PICKUP_POSITIONS:
         candidates = [p for p in free_agents_by_position.get(position, []) if available(p)]
         candidates.sort(key=lambda p: -p.projected_points)
-        for p in candidates[:per_position]:
+        for p in candidates[:per_position.get(position, 1)]:
             pickups.append(Pickup(
                 p.playerId, p.name, position, p.proTeam, p.projected_points, p.percent_owned or 0.0, None,
             ))

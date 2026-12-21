@@ -40,7 +40,7 @@ def test_grades_by_points():
     assert [waivers.grade(p) for p in (20, 12, 6, 0.1, 0, -2, None)] == ["A", "B", "C", "D", "F", "F", "—"]
 
 
-def test_report_card_grades_adds_in_window_and_flags_regret_drops():
+def test_report_card_grades_adds_in_window_and_counts_drops():
     stark = FakeTeam("House Stark")
     mid = datetime(2026, 9, 24, tzinfo=timezone.utc)
     activity = [
@@ -58,10 +58,9 @@ def test_report_card_grades_adds_in_window_and_flags_regret_drops():
         ("Flipped Again", 2.5, None, "D", "dropped", None),
     ]
     assert card.drops == 1
-    assert [(r.player_name, r.points) for r in card.regrets] == [("Stark Castoff", 18.0)]  # scored for Lannister
 
 
-def test_report_card_unknown_points_sort_last_and_small_drops_are_not_regrets():
+def test_report_card_unknown_points_sort_last():
     stark = FakeTeam("House Stark")
     mid = datetime(2026, 9, 24, tzinfo=timezone.utc)
     card = _card([
@@ -69,7 +68,7 @@ def test_report_card_unknown_points_sort_last_and_small_drops_are_not_regrets():
         _act(mid, (stark, "FA ADDED", _p("Bench Add", 2, "RB"), 0)),
     ], lookup={8: 14.9})
     assert [a.player_name for a in card.adds] == ["Bench Add", "Unknown"]
-    assert card.adds[1].grade == "—" and card.regrets == []
+    assert card.adds[1].grade == "—"
 
 
 def _fa(name, pid, position, projected, pro_team="SF", status="ACTIVE", owned=5.0):
@@ -85,11 +84,11 @@ def test_suggested_pickups_rank_by_projection_and_skip_unavailable():
             _fa("Low", 1, "RB", 4.0), _fa("High", 2, "RB", 11.0, pro_team="DAL"),
             _fa("Out", 3, "RB", 15.0, status="OUT"), _fa("Mid", 4, "RB", 8.0), _fa("Bye", 5, "RB", 0.0),
         ],
-        "K": [_fa("Kicker", 6, "K", 7.0)],
-        "D/ST": [_fa("Defense", 7, "D/ST", 6.0, status=[])],  # espn_api's D/ST status shape
+        "K": [_fa("Kicker", 6, "K", 7.0), _fa("Kicker 2", 8, "K", 6.5)],
+        "D/ST": [_fa("Defense", 7, "D/ST", 6.0, status=[]), _fa("Defense 2", 9, "D/ST", 5.0, status=[])],  # espn_api's D/ST status shape
     }
     picks = waivers.suggested_pickups(by_pos)
-    assert [(p.player_name, p.position) for p in picks] == [
+    assert [(p.player_name, p.position) for p in picks] == [  # only one D/ST and one K
         ("High", "RB"), ("Mid", "RB"), ("Defense", "D/ST"), ("Kicker", "K"),
     ]
 

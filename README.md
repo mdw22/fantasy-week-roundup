@@ -190,10 +190,10 @@ Pickups); two appendices (Big Report weeks only, see above); and the Commissione
   last game through this week's last game, graded on the player's points that week (A 20+, B 12+,
   C 6+, D above 0, F zero or less; thresholds in `src/waivers.py`), with a "Bench" tag when the new
   team didn't start him. Current Status shows where the player is as of the report: On Roster,
-  Dropped (back on waivers or free agency), or on another team. Dropped players who scored 15+ anyway show under "Drops That Bit Back".
+  Dropped (back on waivers or free agency), or on another team.
   A week ends at 6 a.m. ET the morning after its last game (from the nflverse schedule), so moves
   made Monday night or Tuesday are graded in the next report instead.
-- **Suggested Pickups** — the top two free agents at each position by ESPN's projection for next
+- **Suggested Pickups** — the top two free agents at QB, RB, WR and TE (one D/ST, one K) by ESPN's projection for next
   week, with last week's points and % rostered. Only built when the report is for the latest completed week (a
   backfill can't know who was available back then) and there is a next week.
 - **Casualty Report** — under the waiver table in both modes: which teams have lost the most

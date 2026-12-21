@@ -754,6 +754,12 @@ tr.former td, .appendix-note .former {
   table-layout: fixed;
 }
 
+/* Slightly tighter rows than the default so the Casualty Report below gets more teams on the page. */
+.pickups-table td {
+  padding-top: 3pt;
+  padding-bottom: 3pt;
+}
+
 .pickups-table th:nth-child(1) { width: 12%; }
 .pickups-table th:nth-child(2) { width: 40%; }
 .pickups-table th:nth-child(3) { width: 16%; }
